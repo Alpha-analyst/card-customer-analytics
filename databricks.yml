@@ -1,0 +1,18 @@
+bundle:
+  name: card-customer-analytics
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Unity Catalog catalog to write to
+    default: workspace
+  schema:
+    description: Schema to write to (created if missing)
+    default: card_analytics
+
+targets:
+  dev:
+    mode: development
+    default: true

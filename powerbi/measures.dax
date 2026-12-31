@@ -1,0 +1,30 @@
+-- Measures for a Power BI report on the gold tables (table names as created on Databricks).
+Customers = COUNTROWS ( gold_customer_segment )
+
+Defaults = SUM ( gold_customer_segment[defaulted] )
+
+Default Rate = DIVIDE ( [Defaults], [Customers] )
+
+Portfolio Default Rate = CALCULATE ( [Default Rate], ALL ( gold_customer_segment ) )
+
+Default Rate vs Portfolio = [Default Rate] - [Portfolio Default Rate]
+
+Balance = SUMX ( gold_customer_segment, MAX ( gold_customer_segment[latest_bill], 0 ) )
+
+Share of Defaults = DIVIDE ( [Defaults], CALCULATE ( [Defaults], ALLSELECTED ( gold_customer_segment[segment] ) ) )
+
+Share of Balance = DIVIDE ( [Balance], CALCULATE ( [Balance], ALLSELECTED ( gold_customer_segment[segment] ) ) )
+
+Utilisation = DIVIDE ( [Balance], SUM ( gold_customer_segment[credit_limit] ) )
+
+Late 2+ Months Share = DIVIDE ( CALCULATE ( [Customers], gold_customer_segment[latest_status] >= 2 ), [Customers] )
+
+Risk Rank = RANKX ( ALL ( gold_customer_segment[segment] ), [Default Rate],, DESC )
+
+Billed = SUM ( gold_monthly_trend[billed] )
+
+Billed Previous Month = CALCULATE ( [Billed], DATEADD ( gold_monthly_trend[month], -1, MONTH ) )
+
+Billed Growth = DIVIDE ( [Billed] - [Billed Previous Month], [Billed Previous Month] )
+
+Expected Loss = SUMX ( model_scores, model_scores[probability] * model_scores[balance] * 0.75 )

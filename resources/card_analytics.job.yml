@@ -1,0 +1,20 @@
+resources:
+  jobs:
+    card_analytics:
+      name: card_analytics
+      performance_target: STANDARD   # a batch job with no deadline
+      parameters:
+        - {name: catalog, default: "${var.catalog}"}
+        - {name: schema, default: "${var.schema}"}
+      tasks:   # no cluster settings: every task runs on serverless compute
+        - task_key: bronze
+          notebook_task: {notebook_path: ../notebooks/01_bronze.py}
+        - task_key: silver
+          depends_on: [{task_key: bronze}]
+          notebook_task: {notebook_path: ../notebooks/02_silver.py}
+        - task_key: gold
+          depends_on: [{task_key: silver}]
+          notebook_task: {notebook_path: ../notebooks/03_gold.py}
+        - task_key: model
+          depends_on: [{task_key: silver}]
+          notebook_task: {notebook_path: ../notebooks/04_model.py}

@@ -1,0 +1,14 @@
+[project]
+name = "card-customer-analytics"
+version = "1.0.0"
+requires-python = ">=3.11"
+dependencies = ["pyspark==4.0.1", "pandas>=2.2", "scikit-learn>=1.5", "numpy"]
+
+[project.optional-dependencies]
+dev = ["pytest", "pyyaml"]
+
+[tool.setuptools]
+packages = ["cardlib"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

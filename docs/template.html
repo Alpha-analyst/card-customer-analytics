@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Credit Card Customer Analytics</title>
+<style>
+:root{--ink:#14202e;--mut:#5a6775;--line:#e3e7ec;--blue:#2a63c4;--bg:#f6f7f9}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:1120px;margin:auto;padding:32px 20px 60px}h1{font-size:28px;margin:0 0 6px;letter-spacing:-.01em}h2{font-size:17px;margin:0 0 2px}
+p{margin:0 0 10px}.mut{color:var(--mut)}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:22px 0}
+.grid>*{min-width:0}.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px}.kpi b{display:block;font-size:26px;font-weight:650}.kpi span{color:var(--mut);font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.wide{grid-column:1/-1}svg{width:100%;height:auto;display:block;font:12px system-ui,sans-serif}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:500}
+.scroll{overflow-x:auto}select{font:inherit;padding:6px 8px;border:1px solid #c5ccd4;border-radius:6px;background:#fff;color:inherit}label{font-size:13px;color:var(--mut);margin-right:14px}label select{display:block;margin-top:3px}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}.big{font-size:30px;font-weight:650}ul{margin:8px 0 0;padding-left:20px}li{margin:5px 0}
+@media(max-width:760px){.kpis{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}}
+</style></head><body><main>
+<h1>Which card customers will miss their next payment?</h1>
+<p class="mut">30,000 credit card customers of a bank in Taiwan, April to September 2005. Amounts in New Taiwan dollars (NT$). Default means the customer failed to pay in October 2005.</p>
+<div class="kpis" id="kpis"></div>
+<div class="grid">
+<section class="card wide"><h2>What this shows</h2><ul id="find"></ul></section>
+<section class="card wide"><h2>Customer groups</h2><p class="mut">Based on September repayment status and how much of the limit is used.</p><div class="scroll"><table id="seg"></table></div></section>
+<section class="card"><h2>Default rate by share of limit used</h2><p class="mut">September bill divided by credit limit</p><div id="util"></div></section>
+<section class="card"><h2>Customers two or more months late</h2><p class="mut">Share of all customers, by month</p><div id="trend"></div></section>
+<section class="card"><h2>Model check: predicted against actual</h2><p class="mut">Customers in ten equal groups, lowest to highest risk</p><div id="cal"></div></section>
+<section class="card"><h2>Where late customers go next month</h2><p class="mut">Share of moves between months, April to September</p><div class="scroll"><table id="roll"></table></div><p class="mut" style="margin-top:8px">The "1 month" status is almost never used before September in the source, so it has no row of its own.</p></section>
+<section class="card"><h2>Sensitivity: how many customers to contact</h2><div class="ctl"><label>Contact the riskiest<select id="c"></select></label></div><p class="big" id="cv"></p><p class="mut" id="ct"></p></section>
+<section class="card"><h2>Scenario: expected loss</h2><div class="ctl"><label>Default risk<select id="s"></select></label><label>Share of balance lost<select id="g"></select></label></div><p class="big" id="lv"></p><p class="mut" id="lt"></p></section>
+<section class="card wide"><h2>Data checks and model results</h2><div class="grid"><div class="scroll"><table id="dq"></table></div><div class="scroll"><table id="mm"></table></div></div></section>
+</div>
+<p class="mut" style="margin-top:20px;font-size:13px">Data: Yeh, I. (2009), Default of Credit Card Clients, UCI Machine Learning Repository, CC BY 4.0. The shares of balance lost are assumptions, not bank data. <a href="https://github.com/Alpha-analyst/card-customer-analytics">Code and method</a></p>
+</main><script>
+const D=/*DATA*/;
+const $=i=>document.getElementById(i),pc=(x,d=1)=>(x*100).toFixed(d)+'%',n=x=>x.toLocaleString('en-US'),mn=x=>'NT$'+Math.round(x/1e6).toLocaleString('en-US')+'m';
+const T=D.totals,S=D.gold_segment_summary,M=D.gold_monthly_trend,L=S.find(s=>s.segment=='Late 2+ months'),H=S.find(s=>s.segment=='Carries balance, high use'),
+notLate=S.filter(s=>!s.segment.startsWith('Late')).reduce((a,s)=>a+s.defaults,0);
+$('kpis').innerHTML=[[n(T.customers),'customers'],[pc(T.defaults/T.customers),'defaulted in October'],[mn(T.balance),'owed in September'],[pc(M[5].late_2plus),'two or more months late']].map(k=>`<div class="card kpi"><b>${k[0]}</b><span>${k[1]}</span></div>`).join('');
+const c20=D.contact_sensitivity.find(c=>c.contact_share==.2);
+$('find').innerHTML=[`Customers two or more months late are ${pc(L.share_of_customers,0)} of the book but ${pc(L.share_of_defaults,0)} of defaults. About ${pc(L.default_rate,0)} of them default.`,
+`${pc(notLate/T.defaults,0)} of defaulters were not late at all in September, so chasing late customers alone misses almost half.`,
+`Contacting the riskiest 20% by model score reaches ${pc(c20.share_of_defaulters,0)} of defaulters.`,
+`Customers who are up to date, carry a balance and use half or more of their limit hold ${pc(H.share_of_balance)} of the money owed, but default less often than average (${pc(H.default_rate)} against ${pc(T.defaults/T.customers)}).`].map(x=>`<li>${x}</li>`).join('');
+const tab=(id,h,r)=>$(id).innerHTML='<tr>'+h.map(x=>`<th>${x}</th>`).join('')+'</tr>'+r.map(q=>'<tr>'+q.map(x=>`<td>${x}</td>`).join('')+'</tr>').join('');
+tab('seg',['Group','Customers','Default rate','Share of defaults','Balance','Share of balance','Limit used'],S.map(s=>[s.segment,n(s.customers),`<b>${pc(s.default_rate)}</b>`,pc(s.share_of_defaults),mn(s.balance),pc(s.share_of_balance),pc(s.avg_utilisation,0)]));
+function bars(id,rows){const w=480,h=30,x=96;$(id).innerHTML=`<svg viewBox="0 0 ${w} ${rows.length*h+4}" role="img">`+rows.map((r,i)=>{const b=(w-x-52)*r[1]/Math.max(...rows.map(q=>q[1]));return `<g><title>${r[2]}</title><rect x="0" y="${i*h}" width="${w}" height="${h}" fill="transparent"/><text x="${x-8}" y="${i*h+19}" text-anchor="end" fill="#5a6775">${r[0]}</text><rect x="${x}" y="${i*h+6}" width="${b}" height="18" rx="3" fill="#2a63c4"/><text x="${x+b+6}" y="${i*h+19}" fill="#14202e">${pc(r[1])}</text></g>`}).join('')+'</svg>'}
+bars('util',D.gold_utilisation.map(u=>[u.band,u.default_rate,`${u.band}: ${n(u.customers)} customers, ${pc(u.default_rate)} defaulted`]));
+const mon=['Apr','May','Jun','Jul','Aug','Sep'];bars('trend',M.map((m,i)=>[mon[i],m.late_2plus,`${mon[i]} 2005: ${pc(m.late_2plus)}`]));
+(()=>{const C=D.model_calibration,w=480,h=250,X=i=>40+i*44,Y=v=>215-v/.8*195;let s=`<svg viewBox="0 0 ${w} ${h}" role="img">`;
+for(const v of [0,.2,.4,.6,.8])s+=`<line x1="34" x2="${w-6}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e3e7ec"/><text x="28" y="${Y(v)+4}" text-anchor="end" fill="#5a6775">${v*100}%</text>`;
+C.forEach((c,i)=>{s+=`<g><title>Group ${c.decile}: predicted ${pc(c.predicted)}, actual ${pc(c.actual)}</title><rect x="${X(i)}" y="${Y(c.actual)}" width="30" height="${215-Y(c.actual)}" rx="3" fill="#2a63c4"/><line x1="${X(i)-3}" x2="${X(i)+33}" y1="${Y(c.predicted)}" y2="${Y(c.predicted)}" stroke="#14202e" stroke-width="2.5"/><text x="${X(i)+15}" y="231" text-anchor="middle" fill="#5a6775">${c.decile}</text></g>`});
+$('cal').innerHTML=s+'<rect x="44" y="8" width="12" height="12" rx="2" fill="#2a63c4"/><text x="61" y="18" fill="#14202e">Actual</text><line x1="112" x2="130" y1="14" y2="14" stroke="#14202e" stroke-width="2.5"/><text x="136" y="18" fill="#14202e">Predicted</text></svg>'})();
+const B=['Up to date','1 month','2 months','3+ months'],R=D.gold_roll_rates;
+tab('roll',['From / to',...B],B.filter(b=>b!='1 month').map(f=>[f,...B.map(t=>{const r=R.find(q=>q.from_bucket==f&&q.to_bucket==t);return r?pc(r.share):'0%'})]));
+const opt=(id,a,d)=>$(id).innerHTML=a.map(x=>`<option value="${x[0]}"${x[0]==d?' selected':''}>${x[1]}</option>`).join('');
+opt('c',D.contact_sensitivity.map(c=>[c.contact_share,pc(c.contact_share,0)]),.2);
+opt('s',[[.8,'20% lower'],[1,'As predicted'],[1.2,'20% higher'],[1.5,'50% higher']],1);opt('g',[[.5,'50%'],[.75,'75%'],[.9,'90%']],.75);
+const up=()=>{const c=D.contact_sensitivity.find(q=>q.contact_share==$('c').value),l=D.loss_scenarios.find(q=>q.pd_shock==$('s').value&&q.lgd==$('g').value),b=D.loss_scenarios.find(q=>q.pd_shock==1&&q.lgd==.75);
+$('cv').textContent=pc(c.share_of_defaulters,0)+' of defaulters reached';$('ct').textContent=`${n(c.customers)} customers contacted; ${n(c.defaulters_reached)} of them (${pc(c.hit_rate,0)}) would have defaulted.`;
+$('lv').textContent=mn(l.expected_loss);const x=l.expected_loss-b.expected_loss;$('lt').textContent=`${pc(l.share_of_balance)} of the September balance`+(x?`, ${mn(Math.abs(x))} ${x>0?'more':'less'} than the base case.`:'. This is the base case.')};
+['c','s','g'].forEach(i=>$(i).onchange=up);up();
+tab('dq',['Check','Result','Records'],D.quality_checks.map(q=>[q.check,q.result,n(q.records)]));
+tab('mm',['Model','AUC','KS'],D.model_metrics.map(m=>[m.model,m.auc.toFixed(3),m.ks.toFixed(3)]));
+</script></body></html>
